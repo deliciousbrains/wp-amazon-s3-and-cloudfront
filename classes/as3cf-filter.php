@@ -39,11 +39,23 @@ abstract class AS3CF_Filter {
 	protected $url_cache = array();
 
 	/**
-	 * URL caches handled in current process, keyed by post ID.
+	 * URL caches handled in current process, keyed by blog ID and post ID.
 	 *
 	 * @var array
 	 */
 	protected $url_cache_by_post_id = array();
+
+	/**
+	 * Post URL caches read from or written to an external object cache during
+	 * this request, keyed by blog ID and post ID.
+	 *
+	 * Persistent object cache drop-ins do not keep a miss in memory, so a post
+	 * with nothing cached would otherwise be looked up again for every block
+	 * rendered on the page.
+	 *
+	 * @var array
+	 */
+	private array $post_caches = array();
 
 	/**
 	 * The key used for storing the URL cache.
@@ -596,10 +608,10 @@ abstract class AS3CF_Filter {
 		}
 
 		if ( wp_using_ext_object_cache() ) {
-			$cache = wp_cache_get( $post_id, self::POST_CACHE_GROUP );
-		} else {
-			$cache = get_post_meta( $post_id, static::$cache_key, true );
+			return $this->get_post_cache_from_object_cache( $post_id );
 		}
+
+		$cache = get_post_meta( $post_id, static::$cache_key, true );
 
 		// Data's not what we expected, reset.
 		if ( empty( $cache ) || ! is_array( $cache ) ) {
@@ -607,6 +619,31 @@ abstract class AS3CF_Filter {
 		}
 
 		return $cache;
+	}
+
+	/**
+	 * Get a post's URL cache from the external object cache, at most once per
+	 * request for each post on each site.
+	 *
+	 * @param int $post_id Post ID.
+	 *
+	 * @return array
+	 */
+	private function get_post_cache_from_object_cache( int $post_id ): array {
+		$blog_id = get_current_blog_id();
+
+		if ( ! isset( $this->post_caches[ $blog_id ][ $post_id ] ) ) {
+			$cache = wp_cache_get( $post_id, self::POST_CACHE_GROUP );
+
+			// Data's not what we expected, reset.
+			if ( empty( $cache ) || ! is_array( $cache ) ) {
+				$cache = array();
+			}
+
+			$this->post_caches[ $blog_id ][ $post_id ] = $cache;
+		}
+
+		return $this->post_caches[ $blog_id ][ $post_id ];
 	}
 
 	/**
@@ -623,6 +660,10 @@ abstract class AS3CF_Filter {
 		if ( wp_using_ext_object_cache() ) {
 			$expires = apply_filters( 'as3cf_' . self::POST_CACHE_GROUP . '_expires', DAY_IN_SECONDS, $post_id, $data );
 			wp_cache_set( $post_id, $data, self::POST_CACHE_GROUP, $expires );
+
+			$blog_id = get_current_blog_id();
+
+			$this->post_caches[ $blog_id ][ $post_id ] = is_array( $data ) ? $data : array();
 		} else {
 			update_post_meta( $post_id, static::$cache_key, $data );
 		}
@@ -640,8 +681,9 @@ abstract class AS3CF_Filter {
 		$to_cache = array();
 
 		if ( ! empty( $post_id ) ) {
+			$blog_id  = get_current_blog_id();
 			$cached   = $this->get_post_cache( $post_id );
-			$to_cache = empty( $this->url_cache_by_post_id[ $post_id ] ) ? array() : $this->url_cache_by_post_id[ $post_id ];
+			$to_cache = empty( $this->url_cache_by_post_id[ $blog_id ][ $post_id ] ) ? array() : $this->url_cache_by_post_id[ $blog_id ][ $post_id ];
 		}
 
 		return array( $cached, $to_cache );
@@ -671,7 +713,9 @@ abstract class AS3CF_Filter {
 		// Keep cache for any further in-process use, stops reset if follow-on
 		// processing only finds already rewritten URLs and so doesn't add
 		// anything to cache, or only adds failed URLs.
-		$this->url_cache_by_post_id[ $post_id ] = $to_cache;
+		$blog_id = get_current_blog_id();
+
+		$this->url_cache_by_post_id[ $blog_id ][ $post_id ] = $to_cache;
 
 		// Before comparing cached to the new cache items, potentially add any
 		// previously cached failures to the new cache that are missing, and sort

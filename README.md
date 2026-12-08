@@ -1,11 +1,11 @@
 # WP Offload Media Lite for Amazon S3, DigitalOcean Spaces, and Google Cloud Storage
 
-**Contributors:** wpengine, deliciousbrains, ianmjones, eriktorsner, kevinwhoffman, tysonreeder, dalewilliams, lewisia32, mattshaw, aaemnnosttv, a5hleyrich, polevaultweb, bradt, joetan \
+**Contributors:** wpengine, deliciousbrains, ianmjones, callumbw95, eriktorsner, kevinwhoffman, tysonreeder, dalewilliams, lewisia32, mattshaw, aaemnnosttv, a5hleyrich, polevaultweb, bradt, joetan \
 **Tags:** uploads, amazon, s3, amazon s3, digitalocean, digitalocean spaces, google cloud storage, gcs, mirror, admin, media, cdn, cloudfront \
 **Requires at least:** 5.9 \
-**Tested up to:** 7.1 \
+**Tested up to:** 7.2 \
 **Requires PHP:** 8.1 \
-**Stable tag:** 3.4.4 \
+**Stable tag:** 3.4.5 \
 **License:** GPLv2
 
 Copies files to Amazon S3, DigitalOcean Spaces or Google Cloud Storage as they are uploaded to the Media Library. Optionally configure Amazon CloudFront or another CDN for faster delivery.
@@ -87,6 +87,12 @@ This is a major change, which ensures S3 URLs are no longer saved in post conten
 This version requires PHP 5.3.3+ and the Amazon Web Services plugin
 
 ## Changelog
+
+### WP Offload Media Lite 3.4.5 - 2026-12-08
+
+* Improvement: WordPress 7.2 compatible
+* Improvement: PHP and JS dependencies have been updated
+* Bug fix: Pages with no offloaded media no longer make an object cache request for every block when a persistent object cache is in use
 
 ### WP Offload Media Lite 3.4.4 - 2026-10-28
 
